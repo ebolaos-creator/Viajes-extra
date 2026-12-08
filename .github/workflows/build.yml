@@ -10,6 +10,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Buscar proyecto
+        run: |
+          S=$(find . -name settings.gradle.kts -not -path "./.git/*" | head -n 1)
+          if [ -z "$S" ]; then
+            ZIP=$(find . -name "*.zip" -not -path "./.git/*" | head -n 1)
+            if [ -n "$ZIP" ]; then
+              mkdir -p "$RUNNER_TEMP/p"
+              unzip -q "$ZIP" -d "$RUNNER_TEMP/p"
+              S=$(find "$RUNNER_TEMP/p" -name settings.gradle.kts | head -n 1)
+            fi
+          fi
+          if [ -z "$S" ]; then
+            echo "No se encontró el proyecto. Sube ControlViajesExtra.zip al repositorio."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(cd "$(dirname "$S")" && pwd)" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -18,11 +34,13 @@ jobs:
         with:
           gradle-version: '8.5'
       - name: Generar Gradle Wrapper
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle wrapper --gradle-version 8.5
       - name: Compilar APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: ./gradlew assembleDebug --no-daemon
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
           name: ControlViajesExtra-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
